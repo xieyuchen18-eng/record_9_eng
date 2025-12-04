@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Road Observation Recorder</title>
+<style>
+body { font-family: Arial, sans-serif; margin:0; padding:10px; }
+.hidden { display:none; }
+button { padding:16px 24px; margin:20px 0; font-size:16px; width:100%; text-align:left; box-sizing:border-box; }
+select, input[type=text], textarea { width:100%; padding:8px; margin:5px 0; font-size:16px; box-sizing:border-box; }
+.container { max-width:640px; margin:auto; padding-bottom:80px; }
+h2,h3 { text-align:center; margin:8px 0; }
+textarea { height:100px; }
+#violationCount { position:fixed; top:10px; left:10px; font-size:14px; z-index:1000; background:rgba(255,255,255,0.9); padding:6px 8px; border-radius:6px; }
+#menuContainer { position:fixed; top:10px; right:10px; z-index:1000; width:40px; }
+#menuContainer button { font-size:18px; margin:2px 0; width:100%; display:block; text-align:center; padding:6px; }
+#menuContainer div { width:160px; position:absolute; top:30px; right:0; background:#fff; border:1px solid #ccc; border-radius:6px; box-shadow:0 2px 6px rgba(0,0,0,0.2); }
+.behavior-btn { text-align:left; display:block; padding:16px 24px; margin:20px 0; font-size:16px; border-radius:8px; border:1px solid #ddd; background:#fff; }
+.behavior-btn:active { background:#eef; }
+.small-note { font-size:12px; color:#666; margin-top:6px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div id="violationCount" class="hidden">Recorded ECT: 0</div>
+<div id="menuContainer" class="hidden">
+  <button id="menuToggleBtn">☰</button>
+  <div id="menu" class="hidden">
+    <button onclick="pauseResume()" id="pauseBtn">Pause Recording</button>
+    <button onclick="exportCSV()" id="exportBtn">Stop & Export (CSV)</button>
+  </div>
+</div>
+
+<div class="container">
+  <div id="loginPage">
+    <h2>Login</h2>
+    <label>Observer ID:<br><input type="text" id="observer" placeholder="Enter observer ID"></label>
+    <button onclick="login()">Login</button>
+    <p class="small-note">After login, top-left shows recorded ECT, top-right shows menu.</p>
+  </div>
+
+  <div id="page1" class="hidden">
+    <h2>Record Info</h2>
+    <label>Location / Site ID:<br><input type="text" id="location" placeholder="e.g., Site-01 or Intersection A"></label>
+    <label>Location Type:<br>
+      <select id="locationType">
+        <option>Residential (Old)</option>
+        <option>Residential (New)</option>
+        <option>Commercial</option>
+        <option>Transport Hub</option>
+        <option>Schools / Hospitals</option>
+        <option>Industrial</option>
+        <option>Green Area</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <label>Weather (multi-select):<br>
+      <select id="weather" multiple size="5">
+        <option>Sunny</option>
+        <option>Cloudy</option>
+        <option>Overcast</option>
+        <option>Shower</option>
+        <option>Thunderstorm</option>
+        <option>Light/Moderate Rain</option>
+        <option>Heavy Rain+</option>
+        <option>Fog/Haze</option>
+        <option>Snow/Ice</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <label>Road Type:<br>
+      <select id="roadType">
+        <option>Intersection</option>
+        <option>T-junction</option>
+        <option>Straight Road</option>
+        <option>One-way</option>
+        <option>Single-lane Road</option>
+        <option>Multi-lane Road</option>
+        <option>Overpass/Intersection</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <button onclick="startRecording()">Start Recording</button>
+  </div>
+
+  <div id="pagePrimary" class="hidden">
+    <h3>Select Primary Behavior</h3>
+    <div id="primaryButtons"></div>
+  </div>
+
+  <div id="pageSecondary" class="hidden">
+    <h3>Select Secondary Behavior</h3>
+    <div id="secondaryButtons"></div>
+  </div>
+
+  <div id="pageTertiary" class="hidden">
+    <h3>Select Tertiary Behavior</h3>
+    <div id="tertiaryButtons"></div>
+  </div>
+
+  <div id="pageNoteMulti" class="hidden">
+    <h3>Enter Notes (Optional)</h3>
+    <textarea id="note" placeholder="Write a short note..."></textarea>
+    <button onclick="saveRecord(true)">Multiple Violations (Same ID)</button>
+    <button onclick="saveRecord(false)">Save & Next</button>
+  </div>
+</div>
+
+<script>
+let records = [], currentRecord = null, paused = false, observerName = '', currentViolationID = 1;
+const behaviors = {
+  "No Violation": {},
+  "Use Motor Lane": {"Turn Left": null, "Turn Right": null, "Straight": null},
+  "Use Cycle Lane": {"Turn Left": null, "Turn Right": null, "Straight": null},
+  "Use Bus Lane": {},
+  "Use Walkway": {},
+  "Other Behaviors": {
+    "Red Light Violation": {"Immediate": null, "Wait then Go": null},
+    "Helmet Violation": {"No Helmet": null, "Sport Helmet": null, "Incorrect Wearing": null},
+    "Wrong Way": {"Regular Road": null, "One-way Road": null, "Intersection": null},
+    "License Plate": {"Obstructed": null, "Damaged": null, "Missing": null, "Other": null},
+    "Load": {"Over Height": null, "Over Width": null, "Over Length": null},
+    "Distracting Driving": {"Handheld Device": null, "Music": null, "Smoking": null, "Other": null},
+    "Waiting Position": {"After Stop Line": null, "On Crosswalk": null, "Other": null},
+    "Other Behaviors": {"Horn": null, "No Signal Turn": null, "Other": null},
+    "Parking": {"Roadside": null, "Sidewalk": null, "Block Exit": null, "On Shoulder": null, "Other": null}
+  }
+};
+
+function show(id){document.querySelectorAll('.container>div').forEach(e=>e.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');}
+function login(){observerName=document.getElementById('observer')?.value.trim();if(!observerName){alert('Enter observer ID');return;}document.getElementById('violationCount').classList.remove('hidden');document.getElementById('menuContainer').classList.remove('hidden');show('page1');}
+function startRecording(){if(!document.getElementById('location')?.value.trim()){alert('Enter location');return;}currentRecord={violationID:currentViolationID,time:new Date().toISOString(),observer:observerName,location:document.getElementById('location').value.trim(),locationType:document.getElementById('locationType').value,weather:Array.from(document.getElementById('weather').selectedOptions).map(o=>o.value),roadType:document.getElementById('roadType').value,primary:'',secondary:'',tertiary:'',note:'',hasMore:false};populatePrimaryButtons();show('pagePrimary');}
+function populatePrimaryButtons(){const container=document.getElementById('primaryButtons');container.innerHTML='';Object.keys(behaviors).forEach(k=>{const b=document.createElement('button');b.className='behavior-btn';b.textContent=k;b.onclick=()=>selectPrimary(k);container.appendChild(b);});}
+function selectPrimary(k){currentRecord.primary=k;const sec=behaviors[k];if(sec&&Object.keys(sec).length>0){populateSecondaryButtons(sec);show('pageSecondary');}else{show('pageNoteMulti');}}
+function populateSecondaryButtons(sec){const container=document.getElementById('secondaryButtons');container.innerHTML='';Object.keys(sec).forEach(s=>{const b=document.createElement('button');b.className='behavior-btn';b.textContent=s;b.onclick=()=>selectSecondary(s);container.appendChild(b);});}
+function selectSecondary(s){currentRecord.secondary=s;const tert=behaviors[currentRecord.primary][s];if(tert&&Object.keys(tert).length>0){populateTertiaryButtons(tert);show('pageTertiary');}else{show('pageNoteMulti');}}
+function populateTertiaryButtons(ter){const container=document.getElementById('tertiaryButtons');container.innerHTML='';Object.keys(ter).forEach(t=>{const b=document.createElement('button');b.className='behavior-btn';b.textContent=t;b.onclick=()=>selectTertiary(t);container.appendChild(b);});}
+function selectTertiary(t){currentRecord.tertiary=t;show('pageNoteMulti');}
+
+function saveRecord(cont){
+    if(paused){ alert('Recording paused'); return; }
+    currentRecord.note = document.getElementById('note')?.value.trim() || '';
+    records.push(currentRecord);
+    updateViolationCount();
+    document.getElementById('note').value = '';
+
+    if(cont){
+        currentRecord = {
+            violationID: currentViolationID,
+            time: new Date().toISOString(),
+            observer: observerName,
+            location: document.getElementById('location')?.value.trim() || 'DefaultLocation',
+            locationType: document.getElementById('locationType').value,
+            weather: Array.from(document.getElementById('weather').selectedOptions).map(o=>o.value),
+            roadType: document.getElementById('roadType').value,
+            primary: 'Other Behaviors',
+            secondary: '',
+            tertiary: '',
+            note: '',
+            hasMore: false
+        };
+        populateSecondaryButtons(behaviors['Other Behaviors']);
+        show('pageSecondary');
+    } else {
+        currentViolationID++;
+        startRecording();
+    }
+}
+
+function pauseResume(){paused=!paused;document.getElementById('pauseBtn').textContent=paused?'Resume Recording':'Pause Recording';alert(paused?'Recording paused':'Recording resumed');}
+
+function exportCSV() {
+    if(records.length===0){ alert('No records to export'); return; }
+
+    const first = records[0];
+    const dt = new Date(first.time);
+    const yyyy = dt.getFullYear();
+    const mm = ('0'+(dt.getMonth()+1)).slice(-2);
+    const dd = ('0'+dt.getDate()).slice(-2);
+    const hh = ('0'+dt.getHours()).slice(-2);
+    const min = ('0'+dt.getMinutes()).slice(-2);
+    const loc = (first.location ? first.location : 'DefaultLocation').replace(/[^a-zA-Z0-9]/g,'');
+    const csvName = `${loc}_${yyyy}${mm}${dd}_${hh}${min}.csv`;
+
+    let csv = 'ViolationID,Time,Observer,Location,LocationType,Weather,RoadType,Primary,Secondary,Tertiary,Notes\n';
+    records.forEach(r => {
+        const esc = v => `"${String(v||'').replace(/"/g,'""')}"`;
+        csv += [esc(r.violationID), esc(r.time), esc(r.observer), esc(r.location),
+                esc(r.locationType), esc(Array.isArray(r.weather)?r.weather.join(';'):r.weather),
+                esc(r.roadType), esc(r.primary), esc(r.secondary), esc(r.tertiary), esc(r.note)].join(',') + '\n';
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    if (navigator.msSaveBlob) {
+        navigator.msSaveBlob(blob, csvName);
+    } else {
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", csvName);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    records = [];
+    currentViolationID = 1;
+    updateViolationCount();
+    show('page1');
+}
+
+function updateViolationCount(){document.getElementById('violationCount').innerText=`Recorded ECT: ${[...new Set(records.map(r=>r.violationID))].length}`;}
+document.getElementById('menuToggleBtn').addEventListener('click',()=>{document.getElementById('menu').classList.toggle('hidden');});
+document.addEventListener('DOMContentLoaded',()=>{show('loginPage');});
+</script>
+</body>
+</html>
