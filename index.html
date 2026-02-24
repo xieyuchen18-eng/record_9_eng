@@ -3,308 +3,240 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>道路观察记录系统</title>
+<title>道路观察记录系统（观察版）</title>
 <style>
 body { font-family: Arial, sans-serif; margin:0; padding:10px; }
 .hidden { display:none; }
-button { padding:16px 24px; margin:20px 0; font-size:16px; width:100%; text-align:left; box-sizing:border-box; }
-select, input[type=text], textarea { width:100%; padding:8px; margin:5px 0; font-size:16px; box-sizing:border-box; }
+button { padding:16px; margin:15px 0; font-size:16px; width:100%; text-align:left; }
+select, input, textarea { width:100%; padding:8px; margin:6px 0; font-size:16px; }
 .container { max-width:640px; margin:auto; padding-bottom:80px; }
-h2,h3 { text-align:center; margin:8px 0; }
-textarea { height:100px; }
-#violationCount { position:fixed; top:10px; left:10px; font-size:14px; z-index:1000; background:rgba(255,255,255,0.9); padding:6px 8px; border-radius:6px; }
-#menuContainer { position:fixed; top:10px; right:10px; z-index:1000; width:40px; }
-#menuContainer button { font-size:18px; margin:2px 0; width:100%; display:block; text-align:center; padding:6px; }
-#menuContainer div { width:160px; position:absolute; top:30px; right:0; background:#fff; border:1px solid #ccc; border-radius:6px; box-shadow:0 2px 6px rgba(0,0,0,0.2); }
-.behavior-btn { text-align:left; display:block; padding:16px 24px; margin:20px 0; font-size:16px; border-radius:8px; border:1px solid #ddd; background:#fff; }
-.behavior-btn:active { background:#eef; }
-.small-note { font-size:12px; color:#666; margin-top:6px; text-align:center; }
+h2,h3 { text-align:center; }
+textarea { height:90px; }
+#violationCount, #currentInfo {
+ position:fixed; left:10px; background:#fff; padding:6px 8px;
+ border-radius:6px; font-size:13px;
+}
+#violationCount { top:10px; }
+#currentInfo { top:40px; }
+#menuContainer { position:fixed; top:10px; right:10px; }
+#menuContainer button { font-size:18px; padding:6px; }
 </style>
 </head>
 <body>
 
-<div id="violationCount" class="hidden">已记录 ECT: 0</div>
+<div id="violationCount" class="hidden">已记录ID: 0</div>
+<div id="currentInfo" class="hidden"></div>
 
 <div id="menuContainer" class="hidden">
-  <button id="menuToggleBtn">☰</button>
-  <div id="menu" class="hidden">
-    <button onclick="pauseResume()" id="pauseBtn">暂停记录</button>
-    <button onclick="exportCSV()" id="exportBtn">停止并导出 (CSV)</button>
-  </div>
+<button onclick="exportCSV()">导出CSV</button>
 </div>
 
 <div class="container">
 
-  <div id="loginPage">
-    <h2>登录</h2>
-    <label>观察员编号：<br>
-      <input type="text" id="observer" placeholder="请输入观察员编号">
-    </label>
-    <button onclick="login()">登录</button>
-    <p class="small-note">登录后，左上角显示记录数量，右上角为菜单</p>
-  </div>
+<div id="loginPage">
+<h2>登录</h2>
+<input type="text" id="observer" placeholder="观察员编号">
+<button onclick="login()">登录</button>
+</div>
 
-  <div id="page1" class="hidden">
-    <h2>记录基本信息</h2>
+<div id="page1" class="hidden">
+<h2>基本信息</h2>
+<input type="text" id="location" placeholder="地点编号">
+<button onclick="startRecording()">开始记录</button>
+</div>
 
-    <label>地点 / 点位编号：<br>
-      <input type="text" id="location" placeholder="例如：Site-01 或 十字路口A">
-    </label>
+<div id="pagePrimary" class="hidden">
+<h3>选择车道类行为</h3>
+<div id="primaryButtons"></div>
+</div>
 
-    <label>地点类型：<br>
-      <select id="locationType">
-        <option>老旧住宅区</option>
-        <option>新建住宅区</option>
-        <option>商业区</option>
-        <option>交通枢纽</option>
-        <option>学校 / 医院</option>
-        <option>工业区</option>
-        <option>绿地公园</option>
-        <option>其他</option>
-      </select>
-    </label>
+<div id="pageSecondary" class="hidden">
+<h3>选择其他违法行为</h3>
+<div id="secondaryButtons"></div>
+</div>
 
-    <label>天气（可多选）：<br>
-      <select id="weather" multiple size="5">
-        <option>晴</option>
-        <option>多云</option>
-        <option>阴</option>
-        <option>阵雨</option>
-        <option>雷雨</option>
-        <option>小/中雨</option>
-        <option>大雨及以上</option>
-        <option>雾/霾</option>
-        <option>雨雪冰冻</option>
-        <option>其他</option>
-      </select>
-    </label>
-
-    <label>道路类型：<br>
-      <select id="roadType">
-        <option>十字路口</option>
-        <option>T型路口</option>
-        <option>直行路段</option>
-        <option>单行道</option>
-        <option>单车道路段</option>
-        <option>多车道路段</option>
-        <option>立交/高架</option>
-        <option>其他</option>
-      </select>
-    </label>
-
-    <button onclick="startRecording()">开始记录</button>
-  </div>
-
-  <div id="pagePrimary" class="hidden">
-    <h3>选择车道使用行为</h3>
-    <div id="primaryButtons"></div>
-  </div>
-
-  <div id="pageSecondary" class="hidden">
-    <h3>选择具体行为</h3>
-    <div id="secondaryButtons"></div>
-  </div>
-
-  <div id="pageTertiary" class="hidden">
-    <h3>选择补充行为</h3>
-    <div id="tertiaryButtons"></div>
-  </div>
-
-  <div id="pageNoteMulti" class="hidden">
-    <h3>填写备注（可选）</h3>
-    <textarea id="note" placeholder="请输入简要备注..."></textarea>
-    <button onclick="saveRecord(true)">同一ID添加多条违法</button>
-    <button onclick="saveRecord(false)">保存并记录下一条</button>
-  </div>
+<div id="pageNote" class="hidden">
+<h3>备注（可选）</h3>
+<textarea id="note"></textarea>
+<button onclick="saveRecord(true)">同一ID添加多条违法</button>
+<button onclick="saveRecord(false)">保存并新ID</button>
+</div>
 
 </div>
 
 <script>
 
-let records = [], currentRecord = null, paused = false, observerName = '', currentViolationID = 1;
+let records = [];
+let currentRecord = null;
+let currentViolationID = 1;
+let observerName = "";
 
 const behaviors = {
-  "占用机动车道": {"左转": null, "右转": null, "直行": null},
-  "占用非机动车道": {"左转": null, "右转": null, "直行": null},
+  "占用机动车道": {},
+  "占用非机动车道": {},
   "占用公交车道": {},
   "占用人行道": {},
   "其他位置": {},
   "其他违法行为": {
-    "闯红灯": {"立即通过": null, "等待后通过": null},
-    "头盔违规": {"未佩戴": null, "运动头盔": null, "佩戴不规范": null},
-    "逆行": {"普通道路": null, "单行道": null, "路口": null},
-    "号牌问题": {"遮挡": null, "损坏": null, "缺失": null, "其他": null},
-    "载物超限": {"超高": null, "超宽": null, "超长": null},
-    "分心驾驶": {"手持设备": null, "听音乐": null, "吸烟": null, "其他": null},
-    "停车位置不当": {"越过停止线": null, "压斑马线": null, "其他": null},
-    "其他违法": {"鸣笛": null, "转弯不打灯": null, "其他": null},
-    "违停": {"路边": null, "人行道": null, "堵出口": null, "应急车道": null, "其他": null}
+    "闯红灯": null,
+    "逆行": null,
+    "头盔违规": null,
+    "号牌问题": null,
+    "违停": null
   }
 };
 
+/* ========= 本地保存 ========= */
+
+function saveToLocal(){
+  localStorage.setItem("roadData", JSON.stringify({
+    records,
+    currentViolationID,
+    observerName
+  }));
+}
+
+function loadFromLocal(){
+  const saved = localStorage.getItem("roadData");
+  if(!saved) return;
+  const data = JSON.parse(saved);
+  records = data.records || [];
+  currentViolationID = data.currentViolationID || 1;
+  observerName = data.observerName || "";
+  if(observerName){
+    document.getElementById("observer").value = observerName;
+    document.getElementById("violationCount").classList.remove("hidden");
+    document.getElementById("menuContainer").classList.remove("hidden");
+  }
+  updateCount();
+}
+
+function clearLocal(){
+  localStorage.removeItem("roadData");
+}
+
+/* ========= UI ========= */
+
 function show(id){
-  document.querySelectorAll('.container>div').forEach(e=>e.classList.add('hidden'));
-  document.getElementById(id).classList.remove('hidden');
+  document.querySelectorAll(".container > div").forEach(d=>d.classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
 }
 
 function login(){
-  observerName = document.getElementById('observer').value.trim();
-  if(!observerName){ alert('请输入观察员编号'); return; }
-  document.getElementById('violationCount').classList.remove('hidden');
-  document.getElementById('menuContainer').classList.remove('hidden');
-  show('page1');
+  observerName = document.getElementById("observer").value.trim();
+  if(!observerName){ alert("请输入编号"); return; }
+  document.getElementById("violationCount").classList.remove("hidden");
+  document.getElementById("menuContainer").classList.remove("hidden");
+  saveToLocal();
+  show("page1");
 }
 
 function startRecording(){
-  const locationInput = document.getElementById('location').value.trim();
-  if(!locationInput){ alert('请输入地点'); return; }
+  const loc = document.getElementById("location").value.trim();
+  if(!loc){ alert("请输入地点"); return; }
 
   currentRecord = {
     violationID: currentViolationID,
     time: new Date().toISOString(),
     observer: observerName,
-    location: locationInput,
-    locationType: document.getElementById('locationType').value,
-    weather: Array.from(document.getElementById('weather').selectedOptions).map(o=>o.value),
-    roadType: document.getElementById('roadType').value,
-    primary: '',
-    secondary: '',
-    tertiary: '',
-    note: ''
+    location: loc,
+    primary: "",
+    secondary: "",
+    note: ""
   };
 
-  populatePrimaryButtons();
-  show('pagePrimary');
+  populatePrimary();
+  show("pagePrimary");
+  updateCurrentInfo();
 }
 
-function populatePrimaryButtons(){
-  const container = document.getElementById('primaryButtons');
-  container.innerHTML = '';
-  Object.keys(behaviors).forEach(k => {
-    if(k === '其他违法行为') return;
-    const b = document.createElement('button');
-    b.className = 'behavior-btn';
+function populatePrimary(){
+  const container = document.getElementById("primaryButtons");
+  container.innerHTML = "";
+  Object.keys(behaviors).forEach(k=>{
+    if(k==="其他违法行为") return; // 第一次不能选
+    const b = document.createElement("button");
     b.textContent = k;
-    b.onclick = () => selectPrimary(k);
+    b.onclick = ()=>{ currentRecord.primary=k; show("pageNote"); };
     container.appendChild(b);
   });
 }
 
-function selectPrimary(k){
-  currentRecord.primary = k;
-  const sec = behaviors[k];
-  if(sec && Object.keys(sec).length>0){
-    populateSecondaryButtons(sec);
-    show('pageSecondary');
-  }else{
-    show('pageNoteMulti');
-  }
-}
-
-function populateSecondaryButtons(sec){
-  const container = document.getElementById('secondaryButtons');
-  container.innerHTML = '';
-  Object.keys(sec).forEach(s=>{
-    const b = document.createElement('button');
-    b.className = 'behavior-btn';
-    b.textContent = s;
-    b.onclick = ()=>selectSecondary(s);
+function populateSecondary(){
+  const container = document.getElementById("secondaryButtons");
+  container.innerHTML="";
+  Object.keys(behaviors["其他违法行为"]).forEach(k=>{
+    const b=document.createElement("button");
+    b.textContent=k;
+    b.onclick=()=>{ currentRecord.secondary=k; show("pageNote"); };
     container.appendChild(b);
   });
 }
 
-function selectSecondary(s){
-  currentRecord.secondary = s;
-  const tert = behaviors[currentRecord.primary]?.[s];
-  if(tert && Object.keys(tert).length>0){
-    populateTertiaryButtons(tert);
-    show('pageTertiary');
-  }else{
-    show('pageNoteMulti');
-  }
-}
-
-function populateTertiaryButtons(ter){
-  const container = document.getElementById('tertiaryButtons');
-  container.innerHTML = '';
-  Object.keys(ter).forEach(t=>{
-    const b = document.createElement('button');
-    b.className = 'behavior-btn';
-    b.textContent = t;
-    b.onclick = ()=>selectTertiary(t);
-    container.appendChild(b);
-  });
-}
-
-function selectTertiary(t){
-  currentRecord.tertiary = t;
-  show('pageNoteMulti');
-}
-
-function saveRecord(cont){
-  if(paused){ alert('当前处于暂停状态'); return; }
-
-  currentRecord.note = document.getElementById('note').value.trim();
+function saveRecord(addMore){
+  currentRecord.note=document.getElementById("note").value.trim();
   records.push(currentRecord);
-  updateViolationCount();
-  document.getElementById('note').value = '';
+  saveToLocal();
+  updateCount();
+  document.getElementById("note").value="";
 
-  if(cont){
-    currentRecord = {...currentRecord};
-    show('pageSecondary');
-  } else {
+  if(addMore){
+    currentRecord={
+      violationID: currentViolationID,
+      time: new Date().toISOString(),
+      observer: observerName,
+      location: document.getElementById("location").value.trim(),
+      primary:"其他违法行为",
+      secondary:"",
+      note:""
+    };
+    populateSecondary();
+    show("pageSecondary");
+  }else{
     currentViolationID++;
+    saveToLocal();
     startRecording();
   }
 }
 
-function pauseResume(){
-  paused = !paused;
-  document.getElementById('pauseBtn').textContent = paused ? '恢复记录' : '暂停记录';
-  alert(paused ? '记录已暂停' : '记录已恢复');
+function updateCount(){
+  document.getElementById("violationCount").innerText=
+  "已记录ID: "+[...new Set(records.map(r=>r.violationID))].length;
 }
+
+function updateCurrentInfo(){
+  const count=records.filter(r=>r.violationID===currentViolationID).length;
+  document.getElementById("currentInfo").classList.remove("hidden");
+  document.getElementById("currentInfo").innerText=
+  "当前ID:"+currentViolationID+" | 本ID已记录:"+count+"条";
+}
+
+/* ========= 导出 ========= */
 
 function exportCSV(){
-  if(records.length===0){ alert('暂无记录'); return; }
-
-  let csv = '违法ID,时间,观察员,地点,地点类型,天气,道路类型,一级行为,二级行为,三级行为,备注\n';
+  if(records.length===0){ alert("无数据"); return; }
+  let csv="ID,时间,观察员,地点,一级,二级,备注\n";
   records.forEach(r=>{
-    const esc = v => `"${String(v||'').replace(/"/g,'""')}"`;
-    csv += [
-      esc(r.violationID), esc(r.time), esc(r.observer), esc(r.location),
-      esc(r.locationType), esc(r.weather.join(';')),
-      esc(r.roadType), esc(r.primary), esc(r.secondary),
-      esc(r.tertiary), esc(r.note)
-    ].join(',')+'\n';
+    csv+=`${r.violationID},${r.time},${r.observer},${r.location},${r.primary},${r.secondary},${r.note}\n`;
   });
-
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  link.href = url;
-  link.download = '道路观察记录.csv';
-  document.body.appendChild(link);
+  const blob=new Blob([csv],{type:"text/csv"});
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);
+  link.download="观察数据.csv";
   link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-
-  records = [];
-  currentViolationID = 1;
-  updateViolationCount();
-  show('page1');
+  records=[];
+  currentViolationID=1;
+  clearLocal();
+  updateCount();
 }
 
-function updateViolationCount(){
-  document.getElementById('violationCount').innerText =
-    `已记录 ECT: ${[...new Set(records.map(r=>r.violationID))].length}`;
-}
+/* ========= 初始化 ========= */
 
-document.getElementById('menuToggleBtn').addEventListener('click',()=>{
-  document.getElementById('menu').classList.toggle('hidden');
+document.addEventListener("DOMContentLoaded",()=>{
+  show("loginPage");
+  loadFromLocal();
 });
 
-document.addEventListener('DOMContentLoaded',()=>{show('loginPage');});
 </script>
-
 </body>
 </html>
